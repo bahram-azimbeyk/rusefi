@@ -18,8 +18,8 @@
 class TransmissionControllerBase: public tcu_controller_s {
 private:
 	Timer m_shiftTimer;
-	bool m_shiftTime;
-	gear_e m_shiftTimeGear;
+	bool m_shiftTime = false;
+	gear_e m_shiftTimeGear = NEUTRAL;
 public:
 	virtual void update(gear_e);
 	virtual void init();

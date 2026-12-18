@@ -33,10 +33,18 @@ void Gm4l6xTransmissionController::update(gear_e gear) {
 	set32State(gear);
 }
 
+void Gm4l6xTransmissionController::setTccState(gear_e gear) {
+	Generic4TransmissionController::setTccState(gear);
+	// Follow the lock request on both TCC outputs. Apply/release ramping requires
+	// a transmission-specific calibration and is not implemented here.
+	tccPwm.setSimplePwmDutyCycle(torqueConverterDuty * 0.01f);
+}
+
 void Gm4l6xTransmissionController::set32State(gear_e gear) {
 	if (isShifting && shiftingFrom == GEAR_3 && gear == GEAR_2) {
 		auto vss = Sensor::get(SensorType::VehicleSpeed);
 		if (!vss.Valid) {
+			shift32Pwm.setSimplePwmDutyCycle(0);
 			return;
 		}
 
