@@ -1,5 +1,6 @@
 param(
     [ValidateSet('native','uart')][string]$Mode = 'native',
+    [ValidateSet('levin','levinlite2','levinpro2','levinpro3')][string]$Board = 'levinpro2',
     [string]$PixiManifest,
     [string]$PixiExecutable,
     [string]$PythonExecutable,
@@ -42,6 +43,6 @@ $env:LEVIN_BUILD_PYTHON = $PythonExecutable.Replace('\','/')
 $env:LEVIN_HEX2DFU = $Hex2DfuExecutable.Replace('\','/')
 Push-Location $repoRoot
 try {
-    & $PixiExecutable run --manifest-path $PixiManifest bash (Join-Path $repoRoot 'tools/levin/build-windows.sh') $Mode
+    & $PixiExecutable run --manifest-path $PixiManifest bash (Join-Path $repoRoot 'tools/levin/build-windows.sh') $Mode $Board
     if ($LASTEXITCODE -ne 0) { throw "Levin $Mode build failed ($LASTEXITCODE)." }
 } finally { Pop-Location }

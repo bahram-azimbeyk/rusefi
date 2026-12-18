@@ -113,6 +113,27 @@ The full image includes OpenBLT at 0x08000000 and the CRC-patched application at
 Use the full `.bin` at 0x08000000 for an initial ST-Link/DFU flash, and the `.srec` with
 OpenBLT for updates. Use the matching `rusefi_levin.ini` in TunerStudio.
 
+## rusEFI console bundle
+
+Each package (`artifacts/levin-<mode>-20260812.zip`) is a complete rusEFI console bundle for
+its own firmware. Extract it and start `rusefi_updater.exe` (Windows) or `rusefi_updater.sh`;
+Java 11 or newer must be installed. Layout:
+
+| Path | Purpose |
+| --- | --- |
+| `rusefi_updater.exe` / `.sh` | console launcher (runs `console/rusefi_console.jar` in `console/`) |
+| `rusefi_levin*.ini` | matching INI, found by signature (also use it in TunerStudio) |
+| `rusefi_..._levin*_<sig>_<sha>.bin` | full image (OpenBLT + firmware) at 0x08000000, DFU/ST-Link |
+| `rusefi_..._levin*_<sig>_<sha>_update.srec` | firmware-only update through OpenBLT (native USB) |
+| `bin/device/openblt_...bin` | bootloader image |
+| `console/` | console jar, `release.txt` (platform = levin or levin_native), STM32 programmer, OpenOCD |
+
+Consoles from other rusEFI bundles refuse a Levin ECU ("unsupported ECU": their `release.txt`
+names another board) and cannot download the Levin INI from rusefi.com. Use the console from
+the matching Levin package: the UART package serves `levin`, the native package `levin_native`.
+The bundled console is built from this checkout; its `shared_io.properties` is patched to allow
+only Levin targets and to disable rusEFI-server autoupdate and the simulator entry.
+
 ## Validation
 
 ```sh

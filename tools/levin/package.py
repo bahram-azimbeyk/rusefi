@@ -3,7 +3,9 @@ import hashlib, re, shutil, struct, zlib, zipfile, sys, subprocess, json
 root=Path(__file__).resolve().parents[2]
 mode=sys.argv[1]
 assert mode in ("native", "uart")
-name="levin_native" if mode=="native" else "levin"
+board=sys.argv[2] if len(sys.argv)>2 else "levin"
+assert board in ("levin","levinlite2","levinpro2","levinpro3")
+name=board+"_native" if mode=="native" else board
 fw=root/'firmware'
 full=(fw/'deliver/rusefi.bin').read_bytes()
 app=(fw/'build/rusefi_crc32.bin').read_bytes()
@@ -32,7 +34,7 @@ for line in (fw/'build/rusefi.srec').read_text().splitlines():
 assert bytes(srec[0x08008000+i] for i in range(len(app)))==app
 ini=fw/('tunerstudio/generated/rusefi_'+name+'.ini')
 text=ini.read_bytes().decode("latin-1")
-assert 'PWM OUT 1' in text
+assert 'GROUND SWITCH 1' in text
 signature=re.search(r'^\s*signature\s*=\s*"([^"]+)"',text,re.M).group(1)
 assert signature.encode() in app, 'INI firmware signature mismatch'
 
@@ -44,21 +46,67 @@ print('Signature:', signature)
 print('Application bytes:', len(app), 'full image bytes:',len(full))
 
 assert b'USB Console' in app, 'Native USB tuning channel missing'
-subprocess.run([sys.executable,str(fw/'config/boards/levin/tests/check_ini.py'),str(ini)],check=True,cwd=root)
+subprocess.run([sys.executable,str(fw/'config/boards/levin/tests/check_ini.py'),str(ini),board],check=True,cwd=root)
 base='a6d6d77b8876b5941c2ec12da8b28a00b9d7b538'
 subprocess.run(['git','merge-base','--is-ancestor',base,'HEAD'],check=True,cwd=root)
 # Independently verify that the requested runtime transport exists in the linked firmware.
 assert b'Primary TS Channel' in app if mode=='uart' else b'Primary TS Channel' not in app
-out=root/'artifacts'/('levin-'+mode+'-20260812');out.mkdir(parents=True,exist_ok=True)
-for src,dst in [(fw/'deliver/rusefi.bin','levin-full.bin'),(fw/'build/rusefi.srec','levin-update.srec'),(ini,ini.name),(fw/'config/boards/levin/README.md','README.md')]:shutil.copy2(src,out/dst)
+# --- Package = complete rusEFI console bundle for this board -----------------------------
+# Layout matches firmware/bundle.mk: launcher at the root, console/ is the console's working dir,
+# INI and firmware one level up (IniLocator / FindFileHelper look in "..").
+out=root/'artifacts'/(board+'-'+mode+'-20260812')
+if out.exists(): shutil.rmtree(out)
+out.mkdir(parents=True)
+source_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip()
+parts=signature.split('.')
+target,sighash=parts[-2],parts[-1]
+assert target==name and sighash.isdigit(), signature
+date='-'.join(parts[-5:-2])
+branch_ref='levin-release-20260812' # no '_' : FindFileHelper splits firmware names on '_'
+stem='_'.join(['rusefi',branch_ref,date,target,sighash,source_commit[:8]])
+shutil.copy2(fw/'deliver/rusefi.bin',out/(stem+'.bin'))
+shutil.copy2(fw/'build/rusefi.srec',out/(stem+'_update.srec'))
+blt=sorted((fw/'bootloader/blbuild').glob('openblt_*.bin'),key=lambda f:f.stat().st_mtime)[-1]
+(out/'bin'/'device').mkdir(parents=True)
+shutil.copy2(blt,out/'bin'/'device'/('_'.join(['openblt',branch_ref,date,target,sighash,source_commit[:8]])+'.bin'))
+for f in sorted((root/'java_console/bin').iterdir()):
+    (shutil.copytree if f.is_dir() else shutil.copy2)(f,out/'bin'/f.name)
+shutil.copy2(ini,out/ini.name)
+shutil.copy2(fw/'config/boards'/board/'README.md',out/'README.md')
+for f in ('rusefi_updater.exe','rusefi_updater.sh','readme.html'):
+    shutil.copy2(root/'misc/console_launcher'/f,out/f)
+console=out/'console'; console.mkdir()
+jar=root/'console/rusefi_console.jar'
+assert jar.exists(), 'console jar missing: run ./gradlew :ui:shadowJar'
+# Levin-specific console properties (custom boards replace shared_io.properties the same way):
+# only Levin targets, no rusEFI-server autoupdate/simulator for this unofficial board.
+overrides={'board_compatibility':f"{board},{board}_native",'autoupdate_bundle':'false','show_simulator':'false','firmware_rollback_enabled':'false'}
+with zipfile.ZipFile(jar) as zin, zipfile.ZipFile(console/'rusefi_console.jar','w') as zout:
+    for item in zin.infolist():
+        data=zin.read(item.filename)
+        if item.filename=='shared_io.properties':
+            lines=[]
+            for line in data.decode('latin-1').splitlines():
+                key=line.split('=',1)[0].strip()
+                lines.append(key+'='+overrides.pop(key) if key in overrides and '=' in line else line)
+            lines+=[k+'='+v for k,v in overrides.items()]
+            data=('\n'.join(lines)+'\n').encode('latin-1')
+        zout.writestr(item,data)
+with zipfile.ZipFile(console/'rusefi_console.jar') as z:
+    props=z.read('shared_io.properties').decode('latin-1')
+    assert f"board_compatibility={board},{board}_native" in props and 'autoupdate_bundle=false' in props
+(console/'release.txt').write_text((root/'release.txt').read_text().rstrip('\n')+'\nplatform='+target+'\nrelease='+branch_ref+'\n',encoding='ascii')
+for tool in ('STM32_Programmer_CLI','openocd'):
+    shutil.copytree(root/'misc/install'/tool,console/tool)
 mp=(fw/'build/rusefi.map').read_text(encoding='utf-8',errors='replace')
 def sym(n):return int(re.search(r'0x([0-9a-f]+)\s+'+n+r'\s*=',mp)[1],16)
-info={'base_tag':'release_20260812','base_commit':base,'source_commit':subprocess.check_output(['git','rev-parse','HEAD'],cwd=root,text=True).strip(),'source_dirty':bool(subprocess.check_output(['git','diff','HEAD','--','firmware/config/boards/levin','firmware/controllers/trigger/decoders','firmware/controllers/algo/engine_types.h','firmware/integration/rusefi_config.txt'],cwd=root)),'mode':mode,'signature':signature,'application_bytes':len(app),'main_heap_before_runtime_bytes':sym('__heap_end__')-sym('__heap_base__'),'ccm_heap_before_runtime_bytes':sym('__heap_ccm_end__')-sym('__heap_ccm_base__'),'full_image_address':'0x08000000','hardware_tested':False,'validation':['Application CRC','Full image/HEX/SREC consistency','Vectors','Exact INI signature','Runtime UART presence/absence','INI pins and visibility','Release base ancestry']}
+info={'base_tag':'release_20260812','base_commit':base,'source_commit':source_commit,'source_dirty':bool(subprocess.check_output(['git','diff','HEAD','--','firmware/config/boards/levin','firmware/controllers/trigger/decoders','firmware/controllers/algo/engine_types.h','firmware/integration/rusefi_config.txt','tools/levin','java_console'],cwd=root)),'mode':mode,'signature':signature,'bundle_target':target,'full_image':stem+'.bin','update_image':stem+'_update.srec','application_bytes':len(app),'main_heap_before_runtime_bytes':sym('__heap_end__')-sym('__heap_base__'),'ccm_heap_before_runtime_bytes':sym('__heap_ccm_end__')-sym('__heap_ccm_base__'),'full_image_address':'0x08000000','hardware_tested':False,'validation':['Application CRC','Full image/HEX/SREC consistency','Vectors','Exact INI signature','Runtime UART presence/absence','INI pins and visibility','Release base ancestry','Console bundle layout and Levin console properties']}
 (out/'manifest.json').write_text(json.dumps(info,indent=2)+'\n',encoding='utf-8')
-(out/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n' for p in sorted(out.iterdir()) if p.is_file() and p.name!='SHA256SUMS.txt'),encoding='ascii')
+files=sorted(f for f in out.rglob('*') if f.is_file())
+(out/'SHA256SUMS.txt').write_text(''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+f.relative_to(out).as_posix()+'\n' for f in files),encoding='ascii')
 archive=out.with_suffix('.zip')
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED) as z:
- for p in sorted(out.iterdir()):
-  if p.is_file():z.write(p,p.name)
+    for f in sorted(f for f in out.rglob('*') if f.is_file()):
+        z.write(f,(Path(out.name)/f.relative_to(out)).as_posix())
 with zipfile.ZipFile(archive) as z:assert z.testzip() is None
-print('Package:',archive)
+print('Package (console bundle):',archive)

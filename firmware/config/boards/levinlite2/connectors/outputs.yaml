@@ -1,0 +1,78 @@
+pins:
+  - pin: CN1_26
+    id: E8
+    class: outputs
+    type: ls
+    ts_name: TACHO
+
+  - pin: CN1_34
+    id: D10
+    class: outputs
+    type: ls
+    ts_name: IDLE 1
+
+  - pin: CN1_30
+    id: E11
+    class: outputs
+    type: ls
+    ts_name: FUEL PUMP
+
+  - pin: CN1_32
+    id: D9
+    class: outputs
+    type: ls
+    ts_name: IDLE 2
+
+  - pin: CN1_28
+    id: E9
+    class: outputs
+    type: ls
+    ts_name: FAN
+
+  - pin: CN1_27
+    id: B15
+    class: outputs
+    type: inj
+    ts_name: INJ 1
+
+  - pin: CN1_29
+    id: A8
+    class: outputs
+    type: inj
+    ts_name: INJ 2
+
+  - pin: CN1_31
+    id: B13
+    class: outputs
+    type: inj
+    ts_name: INJ 3
+
+  - pin: CN1_33
+    id: B14
+    class: outputs
+    type: inj
+    ts_name: INJ 4
+
+  - pin: CN1_23
+    id: C13
+    class: outputs
+    type: ign
+    ts_name: IGN 1
+
+  - pin: CN1_21
+    id: E6
+    class: outputs
+    type: ign
+    ts_name: IGN 2
+
+  - pin: CN1_19
+    id: E5
+    class: outputs
+    type: ign
+    ts_name: IGN 3
+
+  - pin: CN1_17
+    id: E4
+    class: outputs
+    type: ign
+    ts_name: IGN 4

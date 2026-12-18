@@ -1,0 +1,60 @@
+pins:
+  - pin: CN1_3
+    id: [B6, B6]
+    class: [event_inputs, switch_inputs]
+    ts_name: VSS
+
+  - pin: CN1_7
+    id: [D3, D3]
+    class: [event_inputs, switch_inputs]
+    ts_name: CRANK
+
+  - pin: CN1_13
+    id: [D4, D4]
+    class: [event_inputs, switch_inputs]
+    ts_name: CAM
+
+  - pin: CN1_8
+    id: [D13, D13]
+    class: [event_inputs, switch_inputs]
+    ts_name: PULSE IN 1
+
+  - pin: CN1_6
+    id: [E14, E14]
+    class: [event_inputs, switch_inputs]
+    ts_name: GROUND SWITCH 1
+
+  - pin: CN1_10
+    id: EFI_ADC_0
+    class: analog_inputs
+    ts_name: IAT
+
+  - pin: CN1_12
+    id: EFI_ADC_1
+    class: analog_inputs
+    ts_name: CLT
+
+  - pin: CN1_14
+    id: EFI_ADC_2
+    class: analog_inputs
+    ts_name: TPS
+
+  - pin: CN1_16
+    id: EFI_ADC_3
+    class: analog_inputs
+    ts_name: MAP
+
+  - pin: CN1_5
+    id: EFI_ADC_8
+    class: analog_inputs
+    ts_name: O2
+
+  - pin: CN1_4
+    id: EFI_ADC_12
+    class: analog_inputs
+    ts_name: ANALOG IN 1
+
+  - pin: int_baro
+    id: EFI_ADC_5
+    class: analog_inputs
+    ts_name: INTERNAL BARO
